@@ -28,8 +28,8 @@ accuracy check measuring how often the requested digit is the digit actually pro
 ## Repository layout
 
 ```
-notebooks/     the Colab notebook (main deliverable)
-raport/        technical report and bibliography
+notebooks/     the Colab notebooks (main deliverable)
+raport/        technical report
 figuri/        sample grids, loss curves, result tables
 rezultate/     experiment log
 prezentare/    slide deck
@@ -47,7 +47,7 @@ Model checkpoints and the MNIST data are not tracked here — the notebook regen
 
 ## References
 
-See `raport/` for the full bibliography. Core works:
+Full list in section 7 of the report. Core works:
 
 - Goodfellow et al. (2014), *Generative Adversarial Networks*
 - Mirza & Osindero (2014), *Conditional Generative Adversarial Nets*
