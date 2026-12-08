@@ -6,8 +6,6 @@ demand — ask for a `7`, get a `7`. Built with Keras / TensorFlow.
 MSc project, *Multi-Agent Learning*, University of Craiova.
 Project topic 25 — "6.1 Handwritten Digit Generation".
 
-> **Status:** work in progress. Started 26 Nov 2026, due 23 Dec 2026.
-
 ## What this project does
 
 The digit label is fed to both the generator and the discriminator, so generation can be
