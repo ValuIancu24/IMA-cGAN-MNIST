@@ -1,14 +1,14 @@
 # Jurnal de experimente
 
-Mediu: m1 pe Google Colab, restul pe Kaggle, T4 GPU in ambele cazuri. Python 3.13.16,
-TensorFlow 2.21.0, Keras 3.13.2, aceleasi versiuni pe ambele platforme.
+Mediu: m1 pe Google Colab, restul pe Kaggle, T4 GPU in ambele cazuri. Python 3.13.16 si
+TensorFlow 2.21.0 peste tot. Keras difera: 3.15.1 pe Colab, 3.13.2 pe Kaggle.
 
 | ID | Data | Model | Epoci | Batch | LR (G / D) | Durata | FID | Acuratete conditionare | Observatii |
 |----|------|-------|-------|-------|------------|--------|-----|------------------------|------------|
-| m1 | 08.12.2026 | GAN dense, neconditionat | 50 | 128 | 2e-4 / 2e-4 | 5.6 min | - | - | cifre recognoscibile, toate cele 10 clase prezente |
-| m2 | 09.12.2026 | cGAN dense | 50 | 128 | 2e-4 / 2e-4 | 4.8 min | - | - | toate cele 10 randuri contin cifra ceruta |
-| m3 | 09.12.2026 | cGAN convolutional | 50 | 128 | 2e-4 / 2e-4 | 17.2 min | - | - | fundal curat, fara zgomot izolat; conditionare corecta |
-| m4 | 09.12.2026 | cGAN convolutional + label smoothing | 50 | 128 | 2e-4 / 2e-4 | 18.2 min | - | - | curba generatorului mai neteda decat la m3; cateva cifre rupte |
+| m1 | 08.12.2026 | GAN dense, neconditionat | 50 | 128 | 2e-4 / 2e-4 | 5.6 min | 56.73 | - | cifre recognoscibile, toate cele 10 clase prezente |
+| m2 | 09.12.2026 | cGAN dense | 50 | 128 | 2e-4 / 2e-4 | 4.8 min | 51.68 | 96.2% | toate cele 10 randuri contin cifra ceruta |
+| m3 | 09.12.2026 | cGAN convolutional | 50 | 128 | 2e-4 / 2e-4 | 17.2 min | 6.14 | 99.0% | fundal curat, fara zgomot izolat; conditionare corecta |
+| m4 | 09.12.2026 | cGAN convolutional + label smoothing | 50 | 128 | 2e-4 / 2e-4 | 18.2 min | 6.56 | 98.8% | curba generatorului mai neteda decat la m3; cateva cifre rupte |
 
 ## Note pe rulari
 
@@ -20,6 +20,11 @@ dupa care se stabilizeaza. Curbele sunt plate de pe la epoca 20.
 
 Fara mode collapse. Cateva imagini amorfe si zgomot izolat pe fundalul negru. Clasa
 generata nu poate fi aleasa.
+
+Greutatile salvate de Keras 3.15.1 nu se incarca direct in 3.13.2: configuratia contine
+campuri pentru `BatchNormalization` si pentru initializatori care nu existau in versiunea
+mai veche. Toate au valori implicite, deci au fost scoase din `config.json` fara efect
+asupra modelului.
 
 ### m2 — cGAN dense
 
@@ -66,3 +71,47 @@ Curba generatorului oscileaza mai putin decat la m3, deci stabilizarea se vede.
 Vizual, cam aceeasi calitate ca m3, poate un pic mai slaba: cateva cifre rupte in
 randurile 2, 8 si 9, pe care m3 nu le avea. Pe 100 de imagini nu se poate decide,
 raspunsul vine de la FID.
+
+## Evaluare, 14.12.2026
+
+Kaggle, T4, Keras 3.13.2. FID pe 10000 esantioane per model, acelasi numar peste tot.
+Podea, FID intre doua jumatati disjuncte de date reale: **1.07**. Clasificatorul pentru
+acuratetea conditionarii: 5 epoci, acuratete proprie pe test **0.9890**.
+
+| Model | FID | Conditionare |
+|-------|-----|--------------|
+| podea (real vs real) | 1.07 | - |
+| 1. GAN dense | 56.73 | n/a |
+| 2. cGAN dense | 51.68 | 96.2% |
+| 3. cGAN conv | 6.14 | 99.0% |
+| 4. cGAN conv + smoothing | 6.56 | 98.8% |
+
+Conditionare pe cifre:
+
+| Model | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|-------|---|---|---|---|---|---|---|---|---|---|
+| 2. cGAN dense | 99 | 99 | 96 | 97 | 97 | 97 | 96 | 99 | 93 | 89 |
+| 3. cGAN conv | 100 | 100 | 99 | 99 | 98 | 100 | 100 | 99 | 98 | 98 |
+| 4. cGAN conv + smoothing | 99 | 99 | 100 | 98 | 98 | 100 | 98 | 99 | 100 | 98 |
+
+### Ce arata cifrele
+
+Saltul de calitate vine de la arhitectura, nu de la conditionare. Intre m1 si m2 FID-ul
+scade doar de la 56.73 la 51.68, desi m2 adauga etichetele; intre m2 si m3 scade de peste
+opt ori. Conditionarea rezolva controlul, nu calitatea imaginii.
+
+Fara podea, 6.14 nu inseamna nimic. Raportat la 1.07, m3 e la de sase ori distanta minima
+masurabila, iar m1 la de peste cincizeci de ori.
+
+m3 obtine 99.0% la conditionare, adica peste acuratetea clasificatorului insusi, 98.90%.
+Masura e saturata: o parte din cele 10 erori la mia de cereri sunt greseli ale
+clasificatorului, nu ale generatorului. Concluzia corecta e ca m3 e la limita masurabila,
+nu ca are exact 99%.
+
+Pe cifre, m2 e slab la 9 (89%) si la 8 (93%), restul peste 96%. La m3 si m4 nicio cifra
+nu coboara sub 98%, deci diferentele dintre ele sunt in zgomot.
+
+Label smoothing nu a ajutat. m4 e putin mai slab pe amandoua masurile, 6.56 fata de 6.14
+si 98.8% fata de 99.0%. Diferentele sunt mici, dar merg in aceeasi directie. Trucul e
+recomandat pentru antrenari instabile, iar m3 era deja stabil. Singurul efect masurabil e
+oscilatia mai mica a pierderii generatorului.
