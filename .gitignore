@@ -1,4 +1,4 @@
-# Greutati de model / checkpoint-uri (stau pe Google Drive, nu in istoric)
+# Greutati de model / checkpoint-uri
 *.h5
 *.keras
 *.weights.h5
