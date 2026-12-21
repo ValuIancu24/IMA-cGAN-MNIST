@@ -30,10 +30,21 @@ notebooks/     the Colab notebooks (main deliverable)
 raport/        technical report
 figuri/        sample grids, loss curves, comparison figures
 rezultate/     experiment log, loss logs, comparison table
-prezentare/    slide deck
+prezentare/    slide deck for the 15-minute presentation
 ```
 
 Model checkpoints and the MNIST data are not tracked here — the notebook regenerates them.
+
+## Notebooks
+
+| Notebook | What it does | Open |
+|---|---|---|
+| `00_setup_date.ipynb` | loads MNIST, checks the shapes, saves a sample grid | [Colab](https://colab.research.google.com/github/ValuIancu24/IMA-cGAN-MNIST/blob/main/notebooks/00_setup_date.ipynb) |
+| `01_model1_gan_dense.ipynb` | model 1, vanilla GAN with dense layers | [Colab](https://colab.research.google.com/github/ValuIancu24/IMA-cGAN-MNIST/blob/main/notebooks/01_model1_gan_dense.ipynb) |
+| `02_model2_cgan_dense.ipynb` | model 2, cGAN with dense layers | [Colab](https://colab.research.google.com/github/ValuIancu24/IMA-cGAN-MNIST/blob/main/notebooks/02_model2_cgan_dense.ipynb) |
+| `03_model3_cgan_conv.ipynb` | model 3, convolutional cGAN | [Colab](https://colab.research.google.com/github/ValuIancu24/IMA-cGAN-MNIST/blob/main/notebooks/03_model3_cgan_conv.ipynb) |
+| `04_model4_cgan_conv_smooth.ipynb` | model 4, convolutional cGAN with label smoothing | [Colab](https://colab.research.google.com/github/ValuIancu24/IMA-cGAN-MNIST/blob/main/notebooks/04_model4_cgan_conv_smooth.ipynb) |
+| `05_evaluation_fid.ipynb` | FID and conditioning accuracy for all four models | [Colab](https://colab.research.google.com/github/ValuIancu24/IMA-cGAN-MNIST/blob/main/notebooks/05_evaluation_fid.ipynb) |
 
 ## How to run
 

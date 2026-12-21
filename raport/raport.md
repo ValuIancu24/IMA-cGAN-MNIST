@@ -308,6 +308,11 @@ final pooling layer are collected, and the two Gaussians are compared using
 accuracy is a separate convolutional network trained on real data only. Both measures are
 computed for every model in one pass, with the same sample count.
 
+Apart from the port described above, the original contributions are the four-model
+comparison of Section 5, the implementation of both measures, and the two reference points
+against which the numbers are read: the floor obtained from real data and the ceiling
+imposed by the classifier.
+
 ## 4. Dataset
 
 MNIST [6] contains 70,000 grayscale images of handwritten digits at 28x28 pixels, divided
