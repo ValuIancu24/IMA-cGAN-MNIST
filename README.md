@@ -28,8 +28,8 @@ accuracy check measuring how often the requested digit is the digit actually pro
 ```
 notebooks/     the Colab notebooks (main deliverable)
 raport/        technical report
-figuri/        sample grids, loss curves, result tables
-rezultate/     experiment log
+figuri/        sample grids, loss curves, comparison figures
+rezultate/     experiment log, loss logs, comparison table
 prezentare/    slide deck
 ```
 
@@ -37,11 +37,26 @@ Model checkpoints and the MNIST data are not tracked here — the notebook regen
 
 ## How to run
 
-*To be completed once the experiments are final.*
+The notebooks run on Google Colab or Kaggle Notebooks with a GPU runtime; they detect which
+of the two they are on and pick the output folder accordingly. No local setup is needed and
+no credentials are required.
+
+1. Open `notebooks/01_model1_gan_dense.ipynb`, select a GPU runtime, run all cells. Repeat
+   for notebooks `02`, `03` and `04`. Each saves its generator, its sample grids and its
+   loss log. Training takes about 5 minutes for the dense models and 18 for the
+   convolutional ones.
+2. Collect the four `*_generator.keras` files produced above and make them available to
+   `notebooks/05_evaluation_fid.ipynb` — on Colab they are already on Drive, on Kaggle they
+   are attached as a dataset. Run all cells. This takes about 25 minutes and produces the
+   comparison tables and figures.
+
+Every hyperparameter sits in the configuration cell near the top of each notebook, and the
+seed is fixed at 42.
 
 ## Dataset
 
-[MNIST handwritten digit database](https://www.kaggle.com/datasets/oddpony/mnist-in-csv).
+MNIST, 70,000 handwritten digits at 28x28 pixels, loaded through
+[`keras.datasets.mnist`](https://keras.io/api/datasets/mnist/).
 
 ## References
 

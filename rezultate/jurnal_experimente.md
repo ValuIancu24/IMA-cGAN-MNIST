@@ -75,7 +75,8 @@ raspunsul vine de la FID.
 ## Evaluare, 14.12.2026
 
 Kaggle, T4, Keras 3.13.2. FID pe 10000 esantioane per model, acelasi numar peste tot.
-Podea, FID intre doua jumatati disjuncte de date reale: **1.07**. Clasificatorul pentru
+Podea, FID intre doua esantioane independente de date reale, trase din aceleasi
+60000 de imagini, deci cu suprapunere partiala posibila: **1.07**. Clasificatorul pentru
 acuratetea conditionarii: 5 epoci, acuratete proprie pe test **0.9890**.
 
 | Model | FID | Conditionare |

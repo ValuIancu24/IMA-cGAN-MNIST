@@ -55,10 +55,9 @@ pretrained InceptionV3 network [9], and qualitatively through sample grids. For 
 conditional models an additional measure is reported, which the unconditional baseline
 cannot be given: conditioning accuracy, defined as the proportion of generated samples
 whose digit, as judged by an independently trained MNIST classifier, matches the label that
-was requested. FID measures whether the generated images look like handwritten digits;
-conditioning accuracy measures whether the model produces the digit it was asked for. A
-model can score well on the first and poorly on the second, and the two together are
-therefore more informative than either alone.
+was requested. FID asks whether the images look like handwritten digits, conditioning
+accuracy whether they are the digits requested; a model can score well on one and poorly on
+the other.
 
 The contributions of this work are the following. First, the starting point indicated for
 this topic [8] is a 2017 tutorial written against Keras 1 and TensorFlow 1; it is ported to
@@ -69,11 +68,8 @@ conditioning, of convolutional architecture and of label smoothing on a common e
 setup, with a fixed random seed and identical hyperparameters wherever the change under
 study does not require otherwise.
 
-The remainder of the report is organised as follows. Section 2 presents the deep learning
-methodology: the adversarial objective, its conditional form, the architectural and
-stabilisation techniques used, and the evaluation metrics. Section 3 describes the software
-design and the implementation. Section 4 describes the dataset and its preprocessing.
-Section 5 reports the experiments and the comparative results. Section 6 concludes.
+Section 2 presents the methodology, Section 3 the implementation, Section 4 the dataset,
+Section 5 the experiments and results, and Section 6 the conclusions.
 
 ## 2. Deep Learning Methodology
 
@@ -90,10 +86,8 @@ min_G max_D V(D, G) = E_{x ~ p_data} [log D(x)] + E_{z ~ p_z} [log (1 - D(G(z)))
 ```
 
 The discriminator maximises `V` by assigning high values to real samples and low values to
-generated ones. The generator minimises `V`, which it can only influence through the second
-term, by producing samples the discriminator assigns high values to.
-
-Two theoretical results from [1] motivate the construction. For a fixed generator, the
+generated ones; the generator minimises it through the second term, the only one it
+influences. Two results from [1] motivate the construction. For a fixed generator, the
 optimal discriminator is
 
 ```
@@ -112,10 +106,10 @@ when the two distributions coincide, the global optimum of the game is `p_g = p_
 convergence the generator reproduces the data distribution and the discriminator outputs
 `0.5` everywhere, being unable to do better than guessing.
 
-In practice this result describes the ideal rather than the observed behaviour, for two
-reasons. The first is that the discriminator is not trained to optimality between generator
-updates; both networks take one gradient step per batch, so the generator is always
-optimising against an approximation. The second is more fundamental. When `p_g` and
+In practice this describes the ideal rather than the observed behaviour, for two reasons.
+The discriminator is not trained to optimality between generator updates — both networks
+take one gradient step per batch — so the generator always optimises against an
+approximation. The second reason is more fundamental. When `p_g` and
 `p_data` have supports that do not overlap — which is the normal situation early in
 training, since both are concentrated on low-dimensional manifolds in a 784-dimensional
 space — the JSD is constant and its gradient with respect to the generator's parameters
@@ -128,11 +122,10 @@ form provides strong gradients precisely where the original one provides none, a
 the form used in this work.
 
 The second characteristic failure mode is mode collapse [18]. Nothing in the objective
-requires the generator to cover the whole data distribution, and a generator that produces
-a single convincing image fools a discriminator that evaluates samples one at a time. On
-MNIST this is directly observable, the sample grid showing the same two or three digit
-shapes repeatedly, and it is detected by FID, which compares distributions rather than
-individual samples and therefore penalises missing modes.
+requires the generator to cover the whole distribution, and one convincing image suffices
+to fool a discriminator that judges samples individually. On MNIST it is visible in the
+sample grid as the same few digit shapes repeated, and it is detected by FID, which
+compares distributions and therefore penalises missing modes.
 
 ### 2.2 Conditional generative adversarial networks
 
@@ -162,11 +155,10 @@ is that the label passed to the discriminator must be the *true* label for real 
 the *requested* label for generated ones, so that the discriminator learns the
 label–image correspondence from the real data and applies it to the fakes.
 
-An alternative scheme is the auxiliary classifier GAN [16], in which the discriminator is
-not given the label but is given a second output head that predicts it, with the
-classification loss added to the adversarial one. This work uses the formulation of [2],
-and treats [16] as a point of comparison in the discussion rather than as an implemented
-variant.
+An alternative is the auxiliary classifier GAN [16], where the discriminator is not given
+the label but gains a second output head that predicts it, with the classification loss
+added to the adversarial one. This work uses the formulation of [2] and treats [16] as a
+point of comparison only.
 
 ### 2.3 Convolutional architecture
 
@@ -252,19 +244,260 @@ down per digit, since a model may condition reliably on most classes and fail on
 
 ## 3. Software Design and Implementation
 
+The complete source code, the figures and the experiment log are available at
+https://github.com/ValuIancu24/IMA-cGAN-MNIST, together with step-by-step instructions for
+reproducing the results reported here. The implementation consists of five notebooks
+written with Keras 3 [14] on a TensorFlow backend [15] and executed on Google Colab and
+Kaggle Notebooks. Four of them train one
+model each; the fifth evaluates all four. Keeping the models in separate notebooks rather
+than in one parameterised script leaves the difference between two consecutive experiments
+visible as the difference between two files, so the claim that a result follows from a
+particular change can be checked by inspection.
 
+The four training notebooks share one structure: an environment cell reporting the library
+versions and the GPU, a configuration cell holding every hyperparameter, a storage cell,
+data loading, the two network definitions, the training step, a sampling function, the
+training loop, the loss curve, generation on demand, and saving. No hyperparameter is
+written anywhere other than the configuration cell, so a run is completely described by
+that single block.
+
+| Model | Generator | Discriminator |
+|-------|-----------|---------------|
+| 1. GAN, dense | 1,493,520 | 533,505 |
+| 2. cGAN, dense | 1,506,820 | 559,605 |
+| 3. cGAN, convolutional | 1,338,933 | 180,581 |
+| 4. cGAN, convolutional, smoothed | 1,338,933 | 180,581 |
+
+*Table 1. Number of parameters in each network.*
+
+The dense generators map the latent vector through three fully connected layers of 256, 512
+and 1024 units, each followed by LeakyReLU and batch normalization, and a final layer of 784
+units with `tanh` reshaped to 28x28. The dense discriminators flatten the image and pass it
+through layers of 512 and 256 units with LeakyReLU and dropout of 0.3, ending in a single
+sigmoid unit. In the conditional models the label is mapped by an embedding layer to a
+50-dimensional vector, concatenated to the latent vector in the generator and to the
+flattened image in the discriminator.
+
+The convolutional generator projects its concatenated input to a 7x7x128 feature map and
+upsamples it twice with transposed convolutions, 7 to 14 to 28, finishing with a 7x7
+convolution and `tanh`. Its discriminator cannot take the label as a vector, since its input
+is a two-dimensional image; the embedding is therefore projected to 28x28 and attached to
+the image as a second channel. The convolutional discriminator holds less than a third of
+the parameters of the dense one, which follows from weight sharing rather than from a
+deliberate reduction of capacity, and it nevertheless produces the largest improvement
+reported in Section 5.
+
+The starting point named in the project statement [8] is a tutorial written against Keras 1
+and TensorFlow 1 and could not be used unchanged. Five modifications were necessary. First,
+the composite model in which the generator is trained through a discriminator frozen with
+`trainable = False` and updated by `train_on_batch` has no equivalent in Keras 3, and is
+replaced by two explicit `GradientTape` blocks with separate optimizers. Second, the two
+updates are computed from separate forward passes rather than from one concatenated batch of
+real and generated images: a mixed batch would make the discriminator's batch normalization
+compute its statistics over both distributions at once, and in the fourth model the smoothed
+target applies only to the real half. Third, the optimizers are built before the training
+loop, because variable creation is not permitted inside a `tf.function`. Fourth,
+`LeakyReLU` now takes `negative_slope` where it previously took `alpha`. Fifth, weights are
+stored in the native `.keras` format instead of HDF5.
+
+The evaluation notebook loads the saved generators and trains none of them. FID is
+implemented from the definition in [5] rather than taken from a library: the images are
+converted to the resolution and channel count InceptionV3 expects, the activations of its
+final pooling layer are collected, and the two Gaussians are compared using
+`scipy.linalg.sqrtm` for the matrix square root. The classifier used for conditioning
+accuracy is a separate convolutional network trained on real data only. Both measures are
+computed for every model in one pass, with the same sample count.
 
 ## 4. Dataset
 
+MNIST [6] contains 70,000 grayscale images of handwritten digits at 28x28 pixels, divided
+into 60,000 for training and 10,000 for testing, over ten approximately balanced classes.
+All four models are trained on the 60,000 training images. No validation split is held out,
+because a GAN offers no validation criterion by which a checkpoint could be selected.
 
+The images are rescaled from the integer range [0, 255] to [-1, 1] by subtracting 127.5 and
+dividing by 127.5, which matches the `tanh` output of the generators; the consequence of
+omitting this step is described in Section 2.3. Labels are kept as integers and passed
+directly to the embedding layers, so no one-hot encoding is needed. No augmentation is
+applied, since the objective is to reproduce the distribution of the data as it stands.
+
+The project statement names a CSV redistribution of MNIST hosted on Kaggle. With the
+agreement of the course, the data is instead loaded through the Keras dataset API [7], which
+returns the same images from the original distribution. That loader requires no account and
+no credentials, so the notebooks run unmodified for anyone who opens them, which the
+deliverable requires.
+
+In the evaluation notebook the FID reference is a random sample of 10,000 training images;
+the classifier is trained on the training split and measured on the test split.
 
 ## 5. Experiments and Results
 
+### 5.1 Protocol
 
+All four models are trained under identical settings: 50 epochs, batch size 128, Adam [11]
+with a learning rate of `2e-4` and `beta_1 = 0.5` for both networks, latent dimension 100,
+embedding dimension 50 in the conditional models, and seed 42. Only the change under study
+differs between consecutive models, so any difference in outcome is attributable to it.
+Training was carried out on NVIDIA T4 GPUs.
+
+| Model | Training time | Final `d_loss` | Final `g_loss` |
+|-------|---------------|----------------|----------------|
+| 1. GAN, dense | 5.6 min | 0.6737 | 0.7633 |
+| 2. cGAN, dense | 4.8 min | 0.6855 | 0.7271 |
+| 3. cGAN, convolutional | 17.2 min | 0.6599 | 0.8255 |
+| 4. cGAN, convolutional, smoothed | 18.2 min | 0.6618 | 0.9303 |
+
+*Table 2. Training time and final losses, averaged over the last epoch.*
+
+### 5.2 Training dynamics
+
+For the first three models the equilibrium of the averaged discriminator loss used here is
+`log 2 = 0.693`, attained when the discriminator assigns 0.5 to real and generated images
+alike. All three finish within 0.04 of that value, and their generator losses correspond to
+`D(G(z))` of 0.47, 0.48 and 0.44 respectively. The fourth model cannot be read against the
+same number. With the positive target set to 0.9, the optimal discriminator outputs 0.45
+rather than 0.5 at convergence, which moves the equilibrium to 0.688 for the discriminator
+and 0.799 for the generator. Measured against its own equilibrium, model 4 deviates by
+-0.026 and +0.131, against -0.033 and +0.132 for model 3. The two models therefore converge
+to the same relative state, and the apparent gap between generator losses of 0.83 and 0.93
+is an artefact of the displaced target rather than a difference in training quality.
+
+The losses are equally incomparable across architectures. Model 3 ends with a lower
+discriminator loss than model 2, which indicates a discriminator that is harder to fool
+rather than a weaker generator; the quantitative results below reverse the ranking the
+losses would suggest.
+
+No run shows mode collapse: every class appears in the sample grids, and the curves are
+flat from roughly epoch 20 onwards. The generator loss of model 4 varies less from epoch to
+epoch than that of model 3, which is the stabilising effect label smoothing is intended to
+have.
+
+### 5.3 Quantitative results
+
+| Model | FID | Conditioning accuracy |
+|-------|-----|-----------------------|
+| real against real | 1.07 | - |
+| 1. GAN, dense | 56.73 | n/a |
+| 2. cGAN, dense | 51.68 | 96.2% |
+| 3. cGAN, convolutional | 6.14 | 99.0% |
+| 4. cGAN, convolutional, smoothed | 6.56 | 98.8% |
+
+*Table 3. FID on 10,000 samples per model and conditioning accuracy on 1,000 requests per
+digit. The classifier used for the second measure is 98.90% accurate on real test data.*
+
+Before the models are compared, the same procedure is applied to two samples of real data,
+yielding 1.07. The samples are drawn independently from the same 60,000 images and may
+overlap in part, so the figure slightly understates the floor. It is nevertheless the scale
+against which the model values are read, since a finite sample size keeps the distance above
+zero even between identical distributions.
+
+The two architectural steps have markedly unequal effects. Adding conditioning lowers FID
+only from 56.73 to 51.68, whereas replacing the fully connected networks with convolutional
+ones lowers it from 51.68 to 6.14, a factor of more than eight. Conditioning is not a
+quality improvement: it purchases control over which digit is produced, while sample quality
+is governed by the architecture. Read against the floor, model 3 lies at roughly six times
+the smallest measurable distance and model 1 at more than fifty.
+
+Conditioning accuracy follows the same ordering but saturates. Model 2 reaches 96.2% and
+model 3 reaches 99.0%, yet the classifier that measures it is itself 98.90% accurate on real
+test data. Model 3 therefore scores above its own instrument, and part of the ten errors per
+thousand requests belong to the classifier rather than to the generator. The defensible
+statement is that the conditioning of model 3 is at the limit of what this measure resolves,
+not that it is correct 99.0% of the time.
+
+| Model | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|-------|---|---|---|---|---|---|---|---|---|---|
+| 2. cGAN, dense | 99 | 99 | 96 | 97 | 97 | 97 | 96 | 99 | 93 | 89 |
+| 3. cGAN, convolutional | 100 | 100 | 99 | 99 | 98 | 100 | 100 | 99 | 98 | 98 |
+| 4. cGAN, convolutional, smoothed | 99 | 99 | 100 | 98 | 98 | 100 | 98 | 99 | 100 | 98 |
+
+*Table 4. Conditioning accuracy per digit, in percent.*
+
+The breakdown by digit locates the weakness of model 2: 89% on the digit 9 and 93% on 8,
+while no other class falls below 96%. Neither convolutional model has a class below 98%, so
+the differences between them lie within the resolution of the measure.
+
+Model 4 is slightly worse than model 3 on both measures, 6.56 against 6.14 and 98.8% against
+99.0%. Both differences point the same way, but each model was trained once, so no claim of
+significance follows from them; what can be said is that label smoothing improved neither
+measure here. The technique addresses unstable training, and model 3 exhibited none, so
+there was nothing for it to repair. Its one observable effect is the reduced variation of
+the generator loss noted above.
+
+### 5.4 Qualitative results
+
+![FID by model](../figuri/comparatie_fid.png)
+
+*Figure 1. FID per model, with the real-against-real floor shown as a dashed line.*
+
+![One sample per requested digit](../figuri/comparatie_esantioane.png)
+
+*Figure 2. One sample per requested digit for each model. The columns are requests for the
+digits 0 to 9.*
+
+The first row of Figure 2 illustrates the purpose of conditioning more directly than any
+number can. The ten columns are requests for the digits 0 to 9, and the unconditional model
+answers them with 2, 0, 9, 5, 5, 4, 4, 0, 5 and 7: the images are digits, they are simply
+not the digits that were asked for.
+
+![Samples from model 3](../figuri/m3_cgan_conv_epoch050.png)
+
+*Figure 3. Model 3 after 50 epochs. Each row contains ten samples for one requested digit.*
+
+The grids reveal a difference the metrics summarise but do not explain. Models 1 and 2 leave
+isolated bright pixels scattered over the black background; models 3 and 4 do not. A dense
+discriminator receives the image as a flat vector of 784 independent inputs and has no
+representation of adjacency, so a single bright pixel surrounded by black is not something
+it can recognise as anomalous. A convolutional discriminator examines local neighbourhoods
+and penalises exactly that, which forces the generator to stop producing it.
 
 ## 6. Conclusion
 
+Four generative models were trained on MNIST under identical conditions, each differing from
+its predecessor in a single respect, and evaluated with the same procedure. The experiment
+supports three conclusions.
 
+Conditioning delivers control, not quality. Supplying the label to both networks raised
+conditioning accuracy from undefined to 96.2% while leaving FID almost unchanged, at 51.68
+against 56.73. A conditional model is not a better generator; it is a generator that can be
+asked for something specific.
+
+The architecture determines sample quality. Replacing the fully connected networks with the
+convolutional design of [3] reduced FID by a factor of more than eight and raised
+conditioning accuracy to the limit of what the measure can resolve, using fewer parameters
+than the dense model it replaced. Against a floor of 1.07, model 3 is the strongest of the
+four on both measures.
+
+Label smoothing did not help here. Model 4 was marginally worse on both measures than the
+model it was meant to improve. The technique is recommended for training that is unstable,
+and the training it was applied to was not, which is the most plausible explanation for a
+result that contradicts the expectation set out in Section 2.4.
+
+Three practical difficulties shaped the work. The starting point named for this topic is a
+tutorial written for an API that no longer exists, so a substantial part of the effort went
+into establishing what the Keras 3 equivalent of each construct was, and in particular into
+replacing the frozen composite model by two explicit gradient tapes. The free Colab tier
+stopped allocating GPUs partway through the experiments, and training was moved to Kaggle
+Notebooks, which is why the notebooks detect their host at run time. Finally, the two
+platforms shipped different Keras versions, and the checkpoint written by the newer one
+could not be read by the older: its configuration recorded layer arguments the older
+version does not accept. All of them held default values and were removed from the stored
+configuration, but the episode shows that a saved model is portable only within the version
+range that produced it.
+
+Four limitations bound these conclusions. Each model was trained once, so small differences
+such as the 0.4 of FID between models 3 and 4 cannot be separated from run-to-run variation;
+distinguishing them would require several seeds per configuration [19]. FID is computed with
+features from a network trained on colour photographs, which makes the absolute values
+specific to this setup. The number of epochs was fixed in advance rather than chosen by a
+stopping criterion, since none is available. And conditioning accuracy is bounded by the
+classifier that measures it, a bound model 3 has already reached.
+
+The natural continuations are to repeat each configuration over several seeds, to measure
+FID with a feature extractor trained on the dataset itself, and to compare the conditioning
+mechanism used here against the auxiliary classifier formulation of [16], which imposes
+class structure through an additional classification loss rather than through the
+discriminator's input.
 
 ## 7. References
 
@@ -290,7 +523,8 @@ Advances in Neural Information Processing Systems 30, pp. 6626–6637. arXiv:170
 **[6]** LeCun, Y., Bottou, L., Bengio, Y., Haffner, P. (1998). *Gradient-Based Learning
 Applied to Document Recognition*. Proceedings of the IEEE, 86(11), pp. 2278–2324.
 
-**[7]** *MNIST in CSV*. Kaggle. https://www.kaggle.com/datasets/oddpony/mnist-in-csv
+**[7]** *MNIST digits classification dataset*. Keras API documentation.
+https://keras.io/api/datasets/mnist/
 
 **[8]** Atienza, R. (2017). *GAN by Example using Keras in Python*. Towards Data Science.
 
